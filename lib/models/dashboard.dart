@@ -6,6 +6,7 @@ class DashboardStats {
   final int clientsCount;
   final int salesCount;
   final String period;
+  final List<Map<String, dynamic>>? recentActivities;
 
   DashboardStats({
     required this.totalRevenue,
@@ -15,6 +16,7 @@ class DashboardStats {
     required this.clientsCount,
     required this.salesCount,
     required this.period,
+    this.recentActivities,
   });
 
   double get netProfit => totalRevenue - totalExpenses;
@@ -28,6 +30,9 @@ class DashboardStats {
       clientsCount: json['clientsCount'] ?? 0,
       salesCount: json['salesCount'] ?? 0,
       period: json['period'] ?? 'day',
+      recentActivities: json['recentActivities'] != null
+          ? List<Map<String, dynamic>>.from(json['recentActivities'])
+          : null,
     );
   }
 }
@@ -35,6 +40,8 @@ class DashboardStats {
 class DashboardHistoryItem {
   final int id;
   final String type; // 'service', 'sale', 'expense'
+  final String name;
+  final String client;
   final String description;
   final double amount;
   final DateTime date;
@@ -42,6 +49,8 @@ class DashboardHistoryItem {
   DashboardHistoryItem({
     required this.id,
     required this.type,
+    required this.name,
+    required this.client,
     required this.description,
     required this.amount,
     required this.date,
@@ -51,12 +60,15 @@ class DashboardHistoryItem {
     return DashboardHistoryItem(
       id: json['id'],
       type: json['type'] ?? '',
+      client: json['client'] ?? '',
+      name: json['name'] ?? '',
       description: json['description'] ?? '',
-      amount: (json['amount'] ?? 0).toDouble(),
+      amount: json['amount'] is String
+          ? double.tryParse(json['amount']) ?? 0
+          : (json['amount'] ?? 0).toDouble(),
       date: json['date'] != null
           ? DateTime.parse(json['date'])
           : DateTime.now(),
     );
   }
 }
-

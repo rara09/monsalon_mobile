@@ -38,4 +38,8 @@ class ApiConfig {
   // Dashboard endpoints
   static const String dashboardStats = '/dashboard/stats';
   static const String dashboardHistory = '/dashboard/history';
+
+  // Operations endpoints
+  static const String operations = '/services';
+  static String operationById(int id) => '$operations/$id';
 }

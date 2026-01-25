@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:monsalon/screens/new_service_page.dart';
 import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import '../models/dashboard.dart';
-import 'new_service_page.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -34,11 +34,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
     try {
       final stats = await ApiService.getDashboardStats(_selectedPeriod);
-      final history = await ApiService.getDashboardHistory(_selectedPeriod);
+      // final history = await ApiService.getDashboardHistory(_selectedPeriod);
+      final history = stats.recentActivities != null
+          ? stats.recentActivities!
+                .map((item) => DashboardHistoryItem.fromJson(item))
+                .toList()
+                .cast<DashboardHistoryItem>()
+          : [];
 
       setState(() {
         _stats = stats;
-        _history = history;
+        _history = history.cast<DashboardHistoryItem>();
         _isLoading = false;
       });
     } catch (e) {
@@ -59,11 +65,11 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openAdd(BuildContext context) {
     Navigator.of(
       context,
-    ).push(MaterialPageRoute(builder: (_) => const NewServicePage()));
+    ).push(MaterialPageRoute(builder: (_) => const HairstylePage()));
   }
 
   String _formatCurrency(double amount) {
-    return '${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]} ')} €';
+    return '${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]} ')} F';
   }
 
   String _formatTime(DateTime date) {
@@ -248,7 +254,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-              Container(
+              /* Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: AppTheme.accentGreen,
@@ -269,12 +275,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
-              ),
+              ), */
             ],
           ),
-          const SizedBox(height: 20),
+          // const SizedBox(height: 20),
           // Simple bar chart representation
-          SizedBox(
+          /* SizedBox(
             height: 60,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -291,7 +297,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               }),
             ),
-          ),
+          ), */
         ],
       ),
     );

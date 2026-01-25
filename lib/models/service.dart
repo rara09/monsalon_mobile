@@ -7,9 +7,11 @@ class Service {
   final double amount;
   final String paymentMethod;
   final DateTime serviceDate;
+  final String? guestName;
   final int? stylistId;
   final int? clientId;
   final Client? client;
+  final String? clientName;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -20,9 +22,11 @@ class Service {
     required this.amount,
     required this.paymentMethod,
     required this.serviceDate,
+    this.guestName,
     this.stylistId,
     this.clientId,
     this.client,
+    this.clientName,
     this.createdAt,
     this.updatedAt,
   });
@@ -32,16 +36,19 @@ class Service {
       id: json['id'],
       name: json['name'] ?? '',
       type: json['type'] ?? '',
-      amount: (json['amount'] ?? 0).toDouble(),
-      paymentMethod: json['paymentMethod'] ?? 'Espèces',
+      amount: json['amount'] != null
+          ? (json['amount'] is String
+              ? double.tryParse(json['amount']) ?? 0.0
+              : (json['amount'] as num).toDouble())
+          : 0.0,
+      paymentMethod: json['paymentMethod'] ?? '',
       serviceDate: json['serviceDate'] != null
           ? DateTime.parse(json['serviceDate'])
           : DateTime.now(),
-      stylistId: json['stylistId'],
+      guestName: json['guestName'],
+      clientName: json['clientName'],
       clientId: json['clientId'],
-      client: json['client'] != null
-          ? Client.fromJson(json['client'])
-          : null,
+      client: json['client'] != null ? Client.fromJson(json['client']) : null,
       createdAt: json['createdAt'] != null
           ? DateTime.parse(json['createdAt'])
           : null,
@@ -59,6 +66,7 @@ class Service {
       'amount': amount,
       'paymentMethod': paymentMethod,
       'serviceDate': serviceDate.toIso8601String(),
+      'guestName': guestName,
       'stylistId': stylistId,
       'clientId': clientId,
     };
@@ -71,9 +79,9 @@ class Service {
       'amount': amount,
       'paymentMethod': paymentMethod,
       'serviceDate': serviceDate.toIso8601String(),
+      'guestName': guestName,
       'stylistId': stylistId,
       'clientId': clientId,
     };
   }
 }
-

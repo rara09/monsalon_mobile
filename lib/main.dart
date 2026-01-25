@@ -3,10 +3,12 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
 import 'theme/app_theme.dart';
 import 'screens/expenses_page.dart';
-import 'screens/new_service_page.dart';
 import 'screens/debts_page.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/operations_page.dart';
+import 'screens/ventes_page.dart';
+import 'screens/stock_page.dart';
 import 'models/operation.dart';
 import 'providers/auth_provider.dart';
 
@@ -14,7 +16,18 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
   Hive.registerAdapter(OperationAdapter());
-  await Hive.openBox<Operation>('operations');
+  // NOTE: We changed the Hive binary schema for Operation.
+  // If an old box exists on device, Hive may throw RangeError while decoding.
+  // In that case we delete the box and recreate it.
+  try {
+    final box = await Hive.openBox<Operation>('operations');
+    // Force a decode pass to detect old/corrupt entries early.
+    // If it fails, we recreate the box below.
+    box.values.toList(growable: false);
+  } catch (_) {
+    await Hive.deleteBoxFromDisk('operations');
+    await Hive.openBox<Operation>('operations');
+  }
   runApp(const MyApp());
 }
 
@@ -75,13 +88,15 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  int _selectedIndex = 0;
+  int _selectedIndex = 0; // Tableau par défaut
 
   final List<Widget> _pages = [
-    const HomeScreen(),
-    const ExpensesPage(),
-    const DebtsPage(),
-    const NewServicePage(),
+    const HomeScreen(), // Tableau
+    const OperationsPage(), // Opérations
+    const VentesPage(), // Ventes
+    const DebtsPage(), // Dettes
+    const StockPage(), // Stock
+    const ExpensesPage(), // Dépenses
   ];
 
   void _onItemTapped(int index) {
@@ -94,30 +109,67 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(child: _pages[_selectedIndex]),
-      bottomNavigationBar: BottomNavigationBar(
-        backgroundColor: AppTheme.backgroundColor,
-        selectedItemColor: AppTheme.accentPink,
-        unselectedItemColor: Colors.white70,
-        currentIndex: _selectedIndex,
-        onTap: _onItemTapped,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.dashboard),
-            label: 'Accueil',
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: AppTheme.backgroundColor,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.3),
+              blurRadius: 10,
+              offset: const Offset(0, -2),
+            ),
+          ],
+        ),
+        child: BottomNavigationBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          type: BottomNavigationBarType.fixed,
+          selectedItemColor: AppTheme.accentPink,
+          unselectedItemColor: Colors.white70,
+          selectedLabelStyle: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.1,
+            height: 1.2,
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.shopping_bag),
-            label: 'Dépenses',
+          unselectedLabelStyle: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.normal,
+            letterSpacing: 0.1,
+            height: 1.2,
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.account_balance_wallet),
-            label: 'Dettes',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.content_paste),
-            label: 'Service',
-          ),
-        ],
+          showSelectedLabels: true,
+          showUnselectedLabels: true,
+          iconSize: 24,
+          currentIndex: _selectedIndex,
+          onTap: _onItemTapped,
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.grid_view),
+              label: 'Tableau',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.content_cut),
+              label: 'Services',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.point_of_sale),
+              label: 'Ventes',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.attach_money),
+              label: 'Dettes',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.inventory_2),
+              label: 'Stock',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.account_balance_wallet),
+              label: 'Dépenses',
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 import '../models/user.dart';
 import '../models/client.dart';
@@ -8,6 +9,7 @@ import '../models/sale.dart';
 import '../models/expense.dart';
 import '../models/debt.dart';
 import '../models/dashboard.dart';
+import '../models/operation.dart';
 import '../config/api_config.dart';
 
 class ApiService {
@@ -20,20 +22,17 @@ class ApiService {
   }
 
   static Map<String, String> get _headers => {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        if (_token != null) 'Authorization': 'Bearer $_token',
-      };
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+    if (_token != null) 'Authorization': 'Bearer $_token',
+  };
 
   // Authentication endpoints
   static Future<User> login(String email, String password) async {
     final response = await http.post(
       Uri.parse('$baseUrl${ApiConfig.authLogin}'),
       headers: _headers,
-      body: jsonEncode({
-        'email': email,
-        'password': password,
-      }),
+      body: jsonEncode({'email': email, 'password': password}),
     );
 
     if (response.statusCode == 200 || response.statusCode == 201) {
@@ -273,6 +272,54 @@ class ApiService {
     }
   }
 
+  // Create product with image upload (multipart/form-data).
+  // The backend is expected to accept a file field named "image".
+  static Future<Product> createProductWithImage({
+    required Product product,
+    required File imageFile,
+  }) async {
+    final uri = Uri.parse('$baseUrl${ApiConfig.products}');
+    final request = http.MultipartRequest('POST', uri);
+
+    request.headers.addAll({
+      'Accept': 'application/json',
+      if (_token != null) 'Authorization': 'Bearer $_token',
+    });
+
+    void addField(String key, Object? value) {
+      if (value == null) return;
+      request.fields[key] = value.toString();
+    }
+
+    addField('name', product.name);
+    addField('category', product.category);
+    addField('costPrice', product.costPrice);
+    addField('sellingPrice', product.sellingPrice);
+    addField('stockLevel', product.stockLevel);
+    addField('description', product.description ?? '');
+    addField('lowStockAlert', product.lowStockAlert);
+    addField('lowStockThreshold', product.lowStockThreshold);
+
+    request.files.add(
+      await http.MultipartFile.fromPath('image', imageFile.path),
+    );
+
+    final streamed = await request.send();
+    final body = await streamed.stream.bytesToString();
+
+    if (streamed.statusCode == 200 || streamed.statusCode == 201) {
+      final data = jsonDecode(body);
+      return Product.fromJson(data);
+    }
+
+    try {
+      final errorBody = jsonDecode(body);
+      throw Exception(errorBody['message'] ?? 'Erreur lors de la création du produit');
+    } catch (_) {
+      throw Exception('Erreur lors de la création du produit');
+    }
+  }
+
   static Future<Product> updateProduct(Product product) async {
     final response = await http.patch(
       Uri.parse('$baseUrl${ApiConfig.productById(product.id)}'),
@@ -292,7 +339,8 @@ class ApiService {
     final response = await http.put(
       Uri.parse('$baseUrl${ApiConfig.productStock(id)}'),
       headers: _headers,
-      body: jsonEncode({'stock': stock}),
+      // Some backends use `stock`, others `stockLevel` – send both for compatibility.
+      body: jsonEncode({'stock': stock, 'stockLevel': stock}),
     );
 
     if (response.statusCode == 200) {
@@ -493,7 +541,8 @@ class ApiService {
       return data['count'] ?? 0;
     } else {
       throw Exception(
-          'Erreur lors de la récupération du nombre de clients avec dettes');
+        'Erreur lors de la récupération du nombre de clients avec dettes',
+      );
     }
   }
 
@@ -576,6 +625,7 @@ class ApiService {
 
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body);
+
       return DashboardStats.fromJson(data);
     } else {
       throw Exception('Erreur lors de la récupération des statistiques');
@@ -583,7 +633,8 @@ class ApiService {
   }
 
   static Future<List<DashboardHistoryItem>> getDashboardHistory(
-      String period) async {
+    String period,
+  ) async {
     final response = await http.get(
       Uri.parse('$baseUrl${ApiConfig.dashboardHistory}?period=$period'),
       headers: _headers,
@@ -594,6 +645,44 @@ class ApiService {
       return data.map((json) => DashboardHistoryItem.fromJson(json)).toList();
     } else {
       throw Exception('Erreur lors de la récupération de l\'historique');
+    }
+  }
+
+  // Operations endpoints
+  static Future<List<Operation>> getOperations({
+    String? period,
+    bool? debtsOnly,
+  }) async {
+    final queryParams = <String, String>{};
+    if (period != null) queryParams['period'] = period;
+    if (debtsOnly == true) queryParams['debts'] = 'true';
+
+    final uri = queryParams.isEmpty
+        ? Uri.parse('$baseUrl${ApiConfig.operations}')
+        : Uri.parse('$baseUrl${ApiConfig.operations}')
+            .replace(queryParameters: queryParams);
+
+    final response = await http.get(uri, headers: _headers);
+
+    if (response.statusCode == 200) {
+      final List<dynamic> data = jsonDecode(response.body);
+      return data.map((json) => Operation.fromJson(json)).toList();
+    } else {
+      throw Exception('Erreur lors de la récupération des opérations');
+    }
+  }
+
+  static Future<Operation> getOperationById(int id) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl${ApiConfig.operationById(id)}'),
+      headers: _headers,
+    );
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      return Operation.fromJson(data);
+    } else {
+      throw Exception('Erreur lors de la récupération de l\'opération');
     }
   }
 }
